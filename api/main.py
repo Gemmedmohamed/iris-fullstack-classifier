@@ -7,7 +7,7 @@ try:
 except ImportError:  # DB driver optional when no DB is used
     psycopg = None
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 # Load environment variables from .env file
 from dotenv import load_dotenv
 load_dotenv()
@@ -45,13 +45,28 @@ class PredictRequest(BaseModel):
         ...,
         min_length=4,
         max_length=4,
-        description=(
-            "Exactly 4 iris flower measurements in centimetres, in this order: "
-            "[0] sepal length (cm), [1] sepal width (cm), "
-            "[2] petal length (cm), [3] petal width (cm)."
-        ),
-        json_schema_extra={"example": [5.1, 3.5, 1.4, 0.2]},
+        description="Exactly 4 Iris flower measurements"
     )
+
+    @field_validator("feature_array")
+    @classmethod
+    def validate_features(cls, values):
+        limits = [
+            (4.0, 8.0),   # Sepal Length
+            (2.0, 4.5),   # Sepal Width
+            (1.0, 7.0),   # Petal Length
+            (0.1, 2.5),   # Petal Width
+        ]
+
+        for value, (minimum, maximum) in zip(values, limits):
+            if not minimum <= value <= maximum:
+                raise ValueError(
+                    f"Feature value {value} must be between "
+                    f"{minimum} and {maximum}"
+                )
+
+        return values
+
 
 
 class PredictResponse(BaseModel):
